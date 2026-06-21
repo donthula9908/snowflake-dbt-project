@@ -1,0 +1,73 @@
+name: 'retail_analytics'
+version: '1.0.0'
+config-version: 2
+
+profile: 'retail_analytics'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+vars:
+  # Used in incremental models to control lookback window
+  lookback_days: 3
+  # Default currency for normalisation
+  base_currency: 'USD'
+  # Enable / disable test severity
+  dq_severity: 'error'
+
+models:
+  retail_analytics:
+    +persist_docs:
+      relation: true
+      columns: true
+
+    staging:
+      +materialized: incremental
+      +schema: staging
+      +tags: ['staging']
+      +on_schema_change: 'sync_all_columns'
+
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+      +tags: ['intermediate']
+
+    marts:
+      +materialized: incremental
+      +schema: marts
+      +tags: ['mart']
+      +on_schema_change: 'sync_all_columns'
+
+      finance:
+        +tags: ['finance', 'tier1']
+        +cluster_by: ['order_date']
+
+      marketing:
+        +tags: ['marketing', 'tier2']
+
+      operations:
+        +tags: ['operations', 'tier2']
+
+seeds:
+  retail_analytics:
+    +schema: seeds
+    country_codes:
+      +column_types:
+        country_code: varchar(2)
+        country_name: varchar(100)
+        region: varchar(50)
+
+snapshots:
+  retail_analytics:
+    +target_schema: snapshots
+    +strategy: timestamp
+    +updated_at: updated_at
